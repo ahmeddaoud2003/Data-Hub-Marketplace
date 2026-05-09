@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Login</title>
+</head>
+<body>
+    <h1>Test Authentication API</h1>
+    
+    <div>
+        <h2>Test Admin Login</h2>
+        <button onclick="testAdminLogin()">Test Admin Login</button>
+        <div id="adminResult"></div>
+    </div>
+    
+    <div>
+        <h2>Test Client Login</h2>
+        <button onclick="testClientLogin()">Test Client Login</button>
+        <div id="clientResult"></div>
+    </div>
+    
+    <script>
+        async function testAdminLogin() {
+            const resultDiv = document.getElementById('adminResult');
+            resultDiv.innerHTML = 'Testing...';
+            
+            try {
+                const response = await fetch('../api/auth.php?action=login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'admin@datahub.com',
+                        password: 'admin123'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <h3>Response Status: ${response.status}</h3>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        }
+        
+        async function testClientLogin() {
+            const resultDiv = document.getElementById('clientResult');
+            resultDiv.innerHTML = 'Testing...';
+            
+            try {
+                const response = await fetch('../api/auth.php?action=login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'client@datahub.com',
+                        password: 'client123'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <h3>Response Status: ${response.status}</h3>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>

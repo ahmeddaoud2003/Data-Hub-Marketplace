@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - AI Datasets & Data Cleaning Marketplace</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Tailwind Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        accent: '#8B5CF6'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Custom animations */
+        @keyframes slideIn {
+            from { transform: translateY(-10px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        /* Loading spinner */
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3B82F6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Navigation Header -->
+    <nav class="bg-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 flex items-center">
+                        <i class="fas fa-database text-primary text-2xl mr-2"></i>
+                        <span class="text-xl font-bold text-gray-800">Data-Hub</span>
+                    </div>
+                    <div class="hidden md:ml-6 md:flex md:space-x-8">
+                        <a href="#" onclick="showSection('datasets', event)" class="nav-link text-gray-700 hover:text-primary px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                            <i class="fas fa-chart-bar mr-1"></i> Datasets
+                        </a>
+                        <a href="#" onclick="showSection('services', event)" class="nav-link text-gray-700 hover:text-primary px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                            <i class="fas fa-broom mr-1"></i> Data Cleaning
+                        </a>
+                        <a href="#" onclick="showSection('orders', event)" class="nav-link text-gray-700 hover:text-primary px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                            <i class="fas fa-shopping-cart mr-1"></i> My Orders
+                        </a>
+                        <a href="#" onclick="showSection('admin', event)" id="adminLink" class="nav-link text-gray-700 hover:text-primary px-3 py-2 rounded-md text-sm font-medium transition-colors hidden">
+                            <i class="fas fa-cog mr-1"></i> Admin
+                        </a>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="userInfo" class="hidden">
+                        <span class="text-sm text-gray-600">Welcome, <span id="userName" class="font-medium"></span></span>
+                    </div>
+                    <button id="loginBtn" onclick="showAuthModal('login')" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-blue-600 transition-colors">
+                        <i class="fas fa-sign-in-alt mr-1"></i> Login
+                    </button>
+                    <button id="registerBtn" onclick="showAuthModal('register')" class="bg-secondary text-white px-4 py-2 rounded-md hover:bg-green-600 transition-colors">
+                        <i class="fas fa-user-plus mr-1"></i> Register
+                    </button>
+                    <button id="logoutBtn" onclick="logout()" class="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 transition-colors hidden">
+                        <i class="fas fa-sign-out-alt mr-1"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Hero Section -->
+        <section id="heroSection" class="text-center mb-12 slide-in">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
+                AI Datasets & Data Cleaning Marketplace
+            </h1>
+            <p class="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
+                Discover high-quality datasets for your AI projects and professional data cleaning services
+            </p>
+            <div class="flex justify-center space-x-4">
+                <button onclick="showSection('datasets')" class="bg-primary text-white px-8 py-3 rounded-lg hover:bg-blue-600 transition-colors text-lg font-medium">
+                    <i class="fas fa-search mr-2"></i> Browse Datasets
+                </button>
+                <button onclick="showSection('services')" class="bg-accent text-white px-8 py-3 rounded-lg hover:bg-purple-600 transition-colors text-lg font-medium">
+                    <i class="fas fa-broom mr-2"></i> Data Cleaning Service
+                </button>
+            </div>
+        </section>
+
+        <!-- Datasets Section -->
+        <section id="datasetsSection" class="hidden">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Browse Datasets</h2>
+                
+                <!-- Filters -->
+                <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Search</label>
+                            <input type="text" id="searchInput" placeholder="Search datasets..." 
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Category</label>
+                            <select id="categoryFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                                <option value="">All Categories</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Min Price</label>
+                            <input type="number" id="minPrice" placeholder="0.00" step="0.01" min="0"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Max Price</label>
+                            <input type="number" id="maxPrice" placeholder="999.99" step="0.01" min="0"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                        </div>
+                    </div>
+                    <div class="mt-4 flex justify-between items-center">
+                        <button onclick="applyFilters()" class="bg-primary text-white px-6 py-2 rounded-md hover:bg-blue-600 transition-colors">
+                            <i class="fas fa-filter mr-1"></i> Apply Filters
+                        </button>
+                        <button onclick="resetFilters()" class="bg-gray-500 text-white px-6 py-2 rounded-md hover:bg-gray-600 transition-colors">
+                            <i class="fas fa-undo mr-1"></i> Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Datasets Grid -->
+                <div id="datasetsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Datasets will be loaded here -->
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="datasetsLoading" class="flex justify-center items-center py-12 hidden">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Data Cleaning Services Section -->
+        <section id="servicesSection" class="hidden">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Data Cleaning Services</h2>
+                
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h3 class="text-xl font-semibold mb-4">Request Data Cleaning Service</h3>
+                    <p class="text-gray-600 mb-6">
+                        Our professional team will clean, preprocess, and optimize your data for better AI model performance.
+                    </p>
+                    
+                    <form id="ticketForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Service Description</label>
+                            <textarea id="ticketDescription" rows="6" placeholder="Describe your data cleaning requirements..."
+                                      class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" required></textarea>
+                        </div>
+                        <button type="submit" class="bg-accent text-white px-6 py-2 rounded-md hover:bg-purple-600 transition-colors">
+                            <i class="fas fa-paper-plane mr-1"></i> Submit Request
+                        </button>
+                    </form>
+                </div>
+
+                <!-- My Tickets -->
+                <div class="mt-8">
+                    <h3 class="text-xl font-semibold mb-4">My Service Requests</h3>
+                    <div id="ticketsList" class="space-y-4">
+                        <!-- Tickets will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Orders Section -->
+        <section id="ordersSection" class="hidden">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">My Purchases & Requests</h2>
+                
+                <!-- Tabs -->
+                <div class="bg-white rounded-lg shadow-md">
+                    <div class="border-b border-gray-200">
+                        <nav class="-mb-px flex space-x-8 px-6">
+                            <button onclick="showOrdersTab('myOrders')" id="tab-myOrders" class="orders-tab py-4 px-1 border-b-2 border-primary text-primary font-medium text-sm">
+                                <i class="fas fa-shopping-cart mr-1"></i> My Orders
+                            </button>
+                            <button onclick="showOrdersTab('myTickets')" id="tab-myTickets" class="orders-tab py-4 px-1 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm">
+                                <i class="fas fa-broom mr-1"></i> My Cleaning Tickets
+                            </button>
+                        </nav>
+                    </div>
+                    
+                    <!-- Tab Content -->
+                    <div class="p-6">
+                        <!-- My Orders Tab -->
+                        <div id="myOrders" class="orders-tab-content">
+                            <div class="mb-4 flex justify-between items-center">
+                                <h3 class="text-lg font-semibold">My Dataset Orders</h3>
+                                <div class="text-sm text-gray-500">
+                                    <i class="fas fa-info-circle mr-1"></i> Download available for completed orders
+                                </div>
+                            </div>
+                            <div id="ordersList" class="space-y-4">
+                                <!-- Orders will be loaded here -->
+                            </div>
+                        </div>
+                        
+                        <!-- My Tickets Tab -->
+                        <div id="myTickets" class="orders-tab-content hidden">
+                            <div class="mb-4 flex justify-between items-center">
+                                <h3 class="text-lg font-semibold">My Data Cleaning Requests</h3>
+                                <div class="text-sm text-gray-500">
+                                    <i class="fas fa-info-circle mr-1"></i> Track your cleaning service requests
+                                </div>
+                            </div>
+                            <div id="myTicketsList" class="space-y-4">
+                                <!-- User tickets will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Admin Section -->
+        <section id="adminSection" class="hidden">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-gray-900 mb-6">Admin Dashboard</h2>
+                
+                <!-- Statistics Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <div class="flex items-center">
+                            <div class="p-3 bg-blue-100 rounded-full">
+                                <i class="fas fa-users text-blue-600 text-xl"></i>
+                            </div>
+                            <div class="ml-4">
+                                <h3 class="text-lg font-semibold text-gray-900">Total Users</h3>
+                                <p id="totalUsers" class="text-2xl font-bold text-blue-600">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <div class="flex items-center">
+                            <div class="p-3 bg-green-100 rounded-full">
+                                <i class="fas fa-database text-green-600 text-xl"></i>
+                            </div>
+                            <div class="ml-4">
+                                <h3 class="text-lg font-semibold text-gray-900">Total Datasets</h3>
+                                <p id="totalDatasets" class="text-2xl font-bold text-green-600">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <div class="flex items-center">
+                            <div class="p-3 bg-purple-100 rounded-full">
+                                <i class="fas fa-shopping-cart text-purple-600 text-xl"></i>
+                            </div>
+                            <div class="ml-4">
+                                <h3 class="text-lg font-semibold text-gray-900">Total Orders</h3>
+                                <p id="totalOrders" class="text-2xl font-bold text-purple-600">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <div class="flex items-center">
+                            <div class="p-3 bg-yellow-100 rounded-full">
+                                <i class="fas fa-ticket-alt text-yellow-600 text-xl"></i>
+                            </div>
+                            <div class="ml-4">
+                                <h3 class="text-lg font-semibold text-gray-900">Pending Tickets</h3>
+                                <p id="pendingTickets" class="text-2xl font-bold text-yellow-600">0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Tabs -->
+                <div class="bg-white rounded-lg shadow-md">
+                    <div class="border-b border-gray-200">
+                        <nav class="-mb-px flex space-x-8 px-6 overflow-x-auto">
+                            <button onclick="showAdminTab('manage-datasets', event)" class="admin-tab py-4 px-1 border-b-2 border-primary text-primary font-medium text-sm">
+                                Manage Datasets
+                            </button>
+                            <button onclick="showAdminTab('manage-categories', event)" class="admin-tab py-4 px-1 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm">
+                                Manage Categories
+                            </button>
+                            <button onclick="showAdminTab('manage-users', event)" class="admin-tab py-4 px-1 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm">
+                                Manage Users
+                            </button>
+                            <button onclick="showAdminTab('manage-orders', event)" class="admin-tab py-4 px-1 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm">
+                                Manage Orders
+                            </button>
+                            <button onclick="showAdminTab('manage-tickets', event)" class="admin-tab py-4 px-1 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm">
+                                Manage Tickets
+                            </button>
+                        </nav>
+                    </div>
+                    
+                    <!-- Tab Content -->
+                    <div class="p-6">
+                        <div id="manage-datasets" class="admin-tab-content">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-semibold">Manage Datasets</h3>
+                                <button onclick="showAddDatasetModal()" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-blue-600 transition-colors">
+                                    <i class="fas fa-plus mr-1"></i> Add Dataset
+                                </button>
+                            </div>
+                            <div id="adminDatasetsList" class="space-y-4">
+                                <!-- Admin datasets will be loaded here -->
+                            </div>
+                        </div>
+                        
+                        <div id="manage-orders" class="admin-tab-content hidden">
+                            <h3 class="text-lg font-semibold mb-4">Manage Orders</h3>
+                            <div id="adminOrdersList" class="space-y-4">
+                                <!-- Admin orders will be loaded here -->
+                            </div>
+                        </div>
+                        
+                        <div id="manage-categories" class="admin-tab-content hidden">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-semibold">Manage Categories</h3>
+                                <button onclick="showAddCategoryModal()" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-blue-600 transition-colors">
+                                    <i class="fas fa-plus mr-1"></i> Add Category
+                                </button>
+                            </div>
+                            <div id="adminCategoriesList" class="space-y-4">
+                                <!-- Admin categories will be loaded here -->
+                            </div>
+                        </div>
+                        
+                        <div id="manage-users" class="admin-tab-content hidden">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-semibold">Manage Users</h3>
+                                <div class="text-sm text-gray-500">
+                                    <i class="fas fa-info-circle mr-1"></i> Promote users to admin role
+                                </div>
+                            </div>
+                            <div id="adminUsersList" class="space-y-4">
+                                <!-- Admin users will be loaded here -->
+                            </div>
+                        </div>
+                        
+                        <div id="manage-tickets" class="admin-tab-content hidden">
+                            <h3 class="text-lg font-semibold mb-4">Manage Service Tickets</h3>
+                            <div id="adminTicketsList" class="space-y-4">
+                                <!-- Admin tickets will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Auth Modal -->
+    <div id="authModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4 slide-in">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="authModalTitle" class="text-2xl font-bold text-gray-900">Login</h3>
+                <button onclick="closeAuthModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="authForm" class="space-y-4">
+                <div id="nameField" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Name</label>
+                    <input type="text" id="authName" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                    <input type="email" id="authEmail" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                    <input type="password" id="authPassword" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+                <button type="submit" id="authSubmitBtn" class="w-full bg-primary text-white py-2 rounded-md hover:bg-blue-600 transition-colors">
+                    Login
+                </button>
+            </form>
+            
+            <div class="mt-4 text-center">
+                <p class="text-sm text-gray-600">
+                    <span id="authSwitchText">Don't have an account?</span>
+                    <button onclick="switchAuthMode()" class="text-primary hover:underline font-medium">
+                        <span id="authSwitchBtn">Register</span>
+                    </button>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dataset Detail Modal -->
+    <div id="datasetModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto slide-in">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="datasetModalTitle" class="text-2xl font-bold text-gray-900">Dataset Details</h3>
+                <button onclick="closeDatasetModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div id="datasetModalContent">
+                <!-- Dataset details will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Dataset Modal -->
+    <div id="addDatasetModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto slide-in">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-900">Add New Dataset</h3>
+                <button onclick="closeAddDatasetModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="addDatasetForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Title</label>
+                    <input type="text" id="datasetTitle" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                    <textarea id="datasetDescription" rows="4" required
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Price ($)</label>
+                        <input type="number" id="datasetPrice" step="0.01" min="0" required
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Category</label>
+                        <select id="datasetCategory" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="">Select Category</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Dataset File</label>
+                    <input type="file" id="datasetFile" accept=".csv,.json,.xlsx,.xls,.txt,.zip" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                    <p class="text-sm text-gray-500 mt-1">Supported formats: CSV, JSON, XLSX, XLS, TXT, ZIP (Max 50MB)</p>
+                </div>
+                <div class="flex justify-end space-x-4">
+                    <button type="button" onclick="closeAddDatasetModal()" class="bg-gray-500 text-white px-6 py-2 rounded-md hover:bg-gray-600 transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" class="bg-primary text-white px-6 py-2 rounded-md hover:bg-blue-600 transition-colors">
+                        <i class="fas fa-save mr-1"></i> Save Dataset
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Category Modal -->
+    <div id="addCategoryModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4 slide-in">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-900">Add New Category</h3>
+                <button onclick="closeAddCategoryModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="addCategoryForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Category Name</label>
+                    <input type="text" id="categoryName" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                    <textarea id="categoryDescription" rows="4" placeholder="Optional description..."
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+                </div>
+                <div class="flex justify-end space-x-4">
+                    <button type="button" onclick="closeAddCategoryModal()" class="bg-gray-500 text-white px-6 py-2 rounded-md hover:bg-gray-600 transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" class="bg-primary text-white px-6 py-2 rounded-md hover:bg-blue-600 transition-colors">
+                        <i class="fas fa-save mr-1"></i> Add Category
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Category Modal -->
+    <div id="editCategoryModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4 slide-in">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-900">Edit Category</h3>
+                <button onclick="closeEditCategoryModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="editCategoryForm" class="space-y-4">
+                <input type="hidden" id="editCategoryId">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Category Name</label>
+                    <input type="text" id="editCategoryName" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                    <textarea id="editCategoryDescription" rows="4" placeholder="Optional description..."
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+                </div>
+                <div class="flex justify-end space-x-4">
+                    <button type="button" onclick="closeEditCategoryModal()" class="bg-gray-500 text-white px-6 py-2 rounded-md hover:bg-gray-600 transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" class="bg-primary text-white px-6 py-2 rounded-md hover:bg-blue-600 transition-colors">
+                        <i class="fas fa-save mr-1"></i> Update Category
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Invoice Modal -->
+    <div id="invoiceModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-8 max-w-2xl w-full mx-4 slide-in max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-900">Invoice</h3>
+                <button onclick="closeInvoiceModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div id="invoiceContent" class="border rounded-lg p-6 bg-gray-50">
+                <!-- Invoice content will be loaded here -->
+            </div>
+            
+            <div class="flex justify-end space-x-4 mt-6">
+                <button type="button" onclick="closeInvoiceModal()" class="bg-gray-500 text-white px-6 py-2 rounded-md hover:bg-gray-600 transition-colors">
+                    Close
+                </button>
+                <button type="button" onclick="printInvoice()" class="bg-primary text-white px-6 py-2 rounded-md hover:bg-blue-600 transition-colors">
+                    <i class="fas fa-print mr-1"></i> Print Invoice
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 hidden z-50">
+        <div class="bg-white rounded-lg shadow-lg p-4 flex items-center space-x-3 min-w-[300px] slide-in">
+            <div id="toastIcon"></div>
+            <div>
+                <p id="toastMessage" class="text-gray-800 font-medium"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="app.js"></script>
+</body>
+</html>
