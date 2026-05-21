@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Mon Panier</title>
+    <script src="assets/js/guard.js"></script>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        .cart-layout { display:grid; grid-template-columns:1fr 380px; gap:32px; margin-top:40px; margin-bottom:60px; }
+        .cart-items  { background:var(--bg-glass); backdrop-filter:blur(10px); border-radius:var(--radius-lg); padding:32px; box-shadow:var(--shadow-lg); border:1px solid rgba(255,255,255,0.6); }
+        .cart-item   { display:flex; gap:20px; padding:20px; border-bottom:1px solid var(--border-light); align-items:center; transition:0.3s; }
+        .cart-item:hover { background:rgba(255,255,255,0.4); border-radius:12px; }
+        .cart-item img { width:70px; height:70px; border-radius:12px; object-fit:cover; }
+        .cart-summary{ background:var(--bg-glass); backdrop-filter:blur(10px); border-radius:var(--radius-lg); padding:32px; box-shadow:var(--shadow-lg); border:1px solid rgba(255,255,255,0.6); height:fit-content; position:sticky; top:100px; }
+        .summary-row { display:flex; justify-content:space-between; margin-bottom:15px; font-weight:600; }
+        .total-row   { font-size:24px; font-weight:800; color:var(--primary-color); border-top:2px solid var(--border-light); padding-top:20px; margin-top:20px; }
+
+        /* Address Modal */
+        .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:999; align-items:center; justify-content:center; }
+        .modal-overlay.open { display:flex; }
+        .modal-box { background:white; border-radius:20px; padding:40px; max-width:460px; width:90%; box-shadow:0 25px 50px rgba(0,0,0,0.2); animation:slideUp 0.3s ease; }
+        @keyframes slideUp { from{transform:translateY(40px);opacity:0} to{transform:translateY(0);opacity:1} }
+        .modal-box h3 { font-size:20px; font-weight:700; margin-bottom:6px; }
+        .modal-box p  { color:var(--text-secondary); font-size:14px; margin-bottom:24px; }
+        .modal-actions { display:flex; gap:12px; margin-top:20px; justify-content:flex-end; }
+        .input-error { border-color:var(--danger-color) !important; }
+        .field-error { color:var(--danger-color); font-size:12px; margin-top:4px; display:none; }
+    </style>
+</head>
+<body>
+
+    <!-- Address Modal — replaces prompt(), keeps session alive -->
+    <div class="modal-overlay" id="address-modal">
+        <div class="modal-box">
+            <h3>📦 Adresse de facturation</h3>
+            <p>Entrez l'adresse à laquelle la facture sera envoyée.</p>
+            <div class="form-group">
+                <label class="form-label">Adresse complète</label>
+                <input type="text" id="address-input" class="form-input"
+                       placeholder="Ex: 12 Rue de l'IA, Tunis 1000"
+                       autocomplete="street-address">
+                <span class="field-error" id="address-error">Veuillez entrer une adresse.</span>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="modal-cancel">Annuler</button>
+                <button class="btn btn-primary"   id="modal-confirm">✅ Valider la commande</button>
+            </div>
+        </div>
+    </div>
+
+    <header class="header">
+        <div class="header-inner">
+            <a href="index.html" class="logo"><span>📊</span> Data-Hub</a>
+            <nav class="nav">
+                <a href="catalog.html" class="nav-link">Catalogue</a>
+                <a href="tickets.html" class="nav-link">Services</a>
+            </nav>
+            <div class="nav-actions">
+                <a href="cart.html"    class="btn btn-primary active">🛒 Panier <span class="badge" id="cart-badge" style="display:none;">0</span></a>
+                <a href="profile.html" class="btn btn-secondary" id="profile-btn" style="display:none;">Mon Profil</a>
+                <a href="#"            class="btn btn-secondary" id="logout-btn"  style="display:none;">Déconnexion</a>
+                <a href="login.html"   class="btn btn-secondary" id="login-btn">Connexion</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div id="cart-msg" style="display:none; padding:15px; border-radius:10px; margin-top:20px; text-align:center; font-weight:700;"></div>
+        <div class="cart-layout">
+            <div class="cart-items">
+                <h2 style="margin-bottom:24px;">Votre Panier</h2>
+                <div id="cart-content">Chargement...</div>
+            </div>
+            <aside class="cart-summary">
+                <h3>Résumé</h3>
+                <div style="margin-top:20px;">
+                    <div class="summary-row"><span>Sous-total</span><span id="subtotal">0.00 DT</span></div>
+                    <div class="summary-row"><span>TVA (20%)</span><span id="tax">0.00 DT</span></div>
+                    <div class="summary-row total-row"><span>Total</span><span id="total-price">0.00 DT</span></div>
+                    <button id="checkout-btn" class="btn btn-primary"
+                            style="width:100%;margin-top:30px;padding:18px;font-size:16px;" disabled>
+                        🚀 Confirmer la commande
+                    </button>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        checkSession();
+        loadCartItems();
+        updateCartBadge();
+
+        // Open address modal on checkout click
+        document.getElementById('checkout-btn').addEventListener('click', function () {
+            document.getElementById('address-modal').classList.add('open');
+            document.getElementById('address-input').focus();
+        });
+
+        // Close modal on cancel
+        document.getElementById('modal-cancel').addEventListener('click', function () {
+            document.getElementById('address-modal').classList.remove('open');
+        });
+
+        // Close modal on overlay click
+        document.getElementById('address-modal').addEventListener('click', function (e) {
+            if (e.target === this) this.classList.remove('open');
+        });
+
+        // Confirm order
+        document.getElementById('modal-confirm').addEventListener('click', submitOrder);
+        document.getElementById('address-input').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') submitOrder();
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', async function (e) {
+            e.preventDefault();
+            const fd = new FormData();
+            fd.append('action', 'logout');
+            await fetch('api/auth.php', { method: 'POST', body: fd, cache: 'no-store' });
+            window.location.replace('index.html');
+        });
+    });
+
+    // Check session and show correct header buttons
+    async function checkSession() {
+        try {
+            const fd = new FormData();
+            fd.append('action', 'check_session');
+            const res  = await fetch('api/auth.php', { method: 'POST', body: fd, cache: 'no-store' });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('login-btn').style.display   = 'none';
+                document.getElementById('profile-btn').style.display = 'inline-flex';
+                document.getElementById('logout-btn').style.display  = 'inline-flex';
+            } else {
+                // Not logged in — redirect to login
+                window.location.replace('login.html');
+            }
+        } catch(e) {
+            window.location.replace('login.html');
+        }
+    }
+
+    // Fires on back button too (bfcache restore)
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) checkSession();
+    });
+
+    function updateCartBadge() {
+        const cart  = JSON.parse(localStorage.getItem('datahub_cart') || '[]');
+        const badge = document.getElementById('cart-badge');
+        const total = cart.reduce((s, i) => s + i.quantite, 0);
+        if (total > 0) { badge.textContent = total; badge.style.display = 'inline-flex'; }
+        else badge.style.display = 'none';
+    }
+
+    function loadCartItems() {
+        const cart      = JSON.parse(localStorage.getItem('datahub_cart') || '[]');
+        const container = document.getElementById('cart-content');
+        let subtotal    = 0;
+
+        if (cart.length === 0) {
+            container.innerHTML = `<div style="text-align:center;padding:40px;">
+                <p style="font-size:18px;margin-bottom:16px;">Votre panier est vide 🥲</p>
+                <a href="catalog.html" class="btn btn-secondary">Retourner au catalogue</a>
+            </div>`;
+            document.getElementById('checkout-btn').disabled = true;
+            return;
+        }
+
+        container.innerHTML = cart.map((item, i) => {
+            subtotal += parseFloat(item.prix);
+            return `<div class="cart-item">
+                <img src="assets/images/dataset.jpg" alt="dataset" onerror="this.style.display='none'">
+                <div style="flex:1;">
+                    <h4 style="margin:0 0 4px;">${item.titre}</h4>
+                    <p style="color:var(--primary-color);font-weight:700;margin:0;">${parseFloat(item.prix).toFixed(2)} DT</p>
+                </div>
+                <button onclick="removeItem(${i})"
+                    style="background:none;border:none;color:var(--danger-color);cursor:pointer;font-weight:700;padding:8px;">
+                    🗑 Supprimer
+                </button>
+            </div>`;
+        }).join('');
+
+        const tax = subtotal * 0.2;
+        document.getElementById('subtotal').textContent    = subtotal.toFixed(2) + ' DT';
+        document.getElementById('tax').textContent         = tax.toFixed(2) + ' DT';
+        document.getElementById('total-price').textContent = (subtotal + tax).toFixed(2) + ' DT';
+        document.getElementById('checkout-btn').disabled   = false;
+    }
+
+    function removeItem(index) {
+        let cart = JSON.parse(localStorage.getItem('datahub_cart') || '[]');
+        cart.splice(index, 1);
+        localStorage.setItem('datahub_cart', JSON.stringify(cart));
+        loadCartItems();
+        updateCartBadge();
+    }
+
+    async function submitOrder() {
+        const adresse = document.getElementById('address-input').value.trim();
+        const errEl   = document.getElementById('address-error');
+        const inputEl = document.getElementById('address-input');
+
+        if (!adresse) {
+            inputEl.classList.add('input-error');
+            errEl.style.display = 'block';
+            return;
+        }
+        inputEl.classList.remove('input-error');
+        errEl.style.display = 'none';
+
+        // Close modal right away — no JS pause, session stays alive
+        document.getElementById('address-modal').classList.remove('open');
+
+        const btn  = document.getElementById('checkout-btn');
+        const cart = JSON.parse(localStorage.getItem('datahub_cart') || '[]');
+
+        // Strip all non-numeric chars except dot
+        const totalStr = document.getElementById('total-price').textContent.replace(/[^0-9.]/g, '');
+
+        btn.disabled    = true;
+        btn.textContent = '⏳ Traitement...';
+
+        const fd = new FormData();
+        fd.append('action', 'create');
+        fd.append('total_prix', totalStr);
+        fd.append('adresse_facturation', adresse);
+        cart.forEach((item, i) => {
+            fd.append(`items[${i}][dataset_id]`,     item.id);
+            fd.append(`items[${i}][quantite]`,       1);
+            fd.append(`items[${i}][prix_unitaire]`,  item.prix);
+        });
+
+        try {
+            const res  = await fetch('api/orders.php', { method: 'POST', body: fd });
+            const data = await res.json();
+
+            if (data.success) {
+                localStorage.removeItem('datahub_cart');
+                const msg = document.getElementById('cart-msg');
+                msg.style.cssText = 'display:block;background:#d1fae5;color:#065f46;padding:15px;border-radius:10px;margin-top:20px;text-align:center;font-weight:700;';
+                msg.innerHTML = '✅ Commande validée avec succès ! Redirection vers le cata...';
+                setTimeout(() => window.location.replace('catalog.html'), 2500);
+            } else {
+                alert('Erreur : ' + data.message);
+                btn.disabled    = false;
+                btn.textContent = '🚀 Confirmer la commande';
+            }
+        } catch (e) {
+            alert('Erreur de connexion au serveur. Veuillez réessayer.');
+            btn.disabled    = false;
+            btn.textContent = '🚀 Confirmer la commande';
+        }
+    }
+    </script>
+</body>
+</html>

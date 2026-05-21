@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Admin Tickets</title>
+    <script src="../assets/js/guard.js"></script>
+    <link rel="stylesheet" href="../assets/css/admin.css?v=2">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>Data-Hub</h1>
+                <span class="sidebar-subtitle">Admin Panel</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item">
+                    <span class="nav-icon">📊</span><span>Dashboard</span>
+                </a>
+                <a href="datasets.html" class="nav-item">
+                    <span class="nav-icon">📦</span><span>Datasets</span>
+                </a>
+                <a href="clients.html" class="nav-item">
+                    <span class="nav-icon">👥</span><span>Clients</span>
+                </a>
+                <a href="orders.html" class="nav-item">
+                    <span class="nav-icon">🛒</span><span>Commandes</span>
+                </a>
+                <a href="tickets.html" class="nav-item active">
+                    <span class="nav-icon">🎫</span><span>Tickets</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <a href="#" class="btn-logout" onclick="logoutAndRedirect(event)"><span>🚪</span><span>Retour site</span></a>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <header class="content-header">
+                <h2>Gestion des Tickets</h2>
+                <div class="header-actions"><span class="admin-badge">Administrateur</span></div>
+            </header>
+            
+            <div class="filters-bar">
+                <div class="filter-group">
+                    <select id="statut-filter" class="filter-select">
+                        <option value="">Tous les statuts</option>
+                        <option value="ouvert">Ouvert</option>
+                        <option value="en_cours">En cours</option>
+                        <option value="résolu">Résolu</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="table-card">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Client</th>
+                                <th>Titre</th>
+                                <th>Statut</th>
+                                <th>Priorité</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tickets-body">
+                            <tr><td colspan="6" class="loading-cell">Chargement...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            async function verifyAdmin() {
+                const fd = new FormData(); fd.append('action', 'check_session');
+                const res = await fetch('../api/auth.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(!data.success || data.user.role !== 'admin') { window.location.href = '../login.html'; }
+            }
+            verifyAdmin();
+
+            loadTickets();
+
+            async function loadTickets() {
+                const tbody = document.getElementById('tickets-body');
+                const fd = new FormData();
+                fd.append('action', 'get_all');
+                
+                const res = await fetch('../api/tickets.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(data.success) {
+                    tbody.innerHTML = data.tickets.map(t => `
+                        <tr>
+                            <td>#${t.id}</td>
+                            <td>${t.client_prenom} ${t.client_nom}</td>
+                            <td>${t.titre}</td>
+                            <td><span class="status-badge status-${t.statut}">${t.statut}</span></td>
+                            <td><span class="priorite-badge priorite-${t.priorite}">${t.priorite}</span></td>
+                            <td>
+                                <button onclick="updateTicket(${t.id}, 'en_cours')">📋</button>
+                                <button onclick="updateTicket(${t.id}, 'résolu')">✅</button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            }
+        });
+        async function updateTicket(id, status) {
+            const fd = new FormData();
+            fd.append('action', 'update_status');
+            fd.append('ticket_id', id);
+            fd.append('statut', status);
+            const res = await fetch('../api/tickets.php', { method: 'POST', body: fd });
+            const data = await res.json();
+            if(data.success) location.reload();
+        }
+
+        // Logout function for "Retour au site" button
+        async function logoutAndRedirect(event) {
+            event.preventDefault();
+            try {
+                const formData = new FormData();
+                formData.append('action', 'logout');
+                await fetch('../api/auth.php', { method: 'POST', body: formData });
+            } catch (error) {
+                console.error('Erreur lors de la déconnexion:', error);
+            } finally {
+                // Always redirect even if the API call fails
+                window.location.href = '../index.html';
+            }
+        }
+    </script>
+</body>
+</html>

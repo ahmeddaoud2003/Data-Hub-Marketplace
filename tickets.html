@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Services</title>
+    <script src="assets/js/guard.js"></script>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <!-- Header épuré -->
+    <header class="header">
+        <div class="header-inner">
+            <a href="index.html" class="logo"><span>📊</span> Data-Hub</a>
+            
+            <nav class="nav">
+                <!-- Accueil et À propos supprimés -->
+                <a href="catalog.html" class="nav-link">Catalogue</a>
+                <a href="tickets.html" class="nav-link active">Services</a>
+            </nav>
+            
+            <div class="nav-actions">
+                <a href="cart.html" class="btn btn-primary" id="cart-btn">
+                    <span>🛒</span> Panier
+                    <span class="badge" id="cart-badge" style="display:none;">0</span>
+                </a>
+                <a href="profile.html" class="btn btn-secondary hidden" id="profile-btn">Mon Profil</a>
+                <a href="index.html" class="btn btn-secondary" id="logout-btn">Déconnexion</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div id="message" class="auth-message" style="display:none; margin-top:20px;"></div>
+        
+        <div class="tickets-layout" style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 40px;">
+            <!-- Formulaire -->
+            <div class="card">
+                <h2 style="margin-bottom:20px;">Créer un ticket</h2>
+                <form id="ticket-form">
+                    <div class="form-group">
+                        <label class="form-label">Titre *</label>
+                        <input type="text" name="titre" class="form-input" required placeholder="Titre de votre demande">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Type de service *</label>
+                        <select name="type_service" class="form-select" required>
+                            <option value="">Sélectionnez un type</option>
+                            <option value="nettoyage">Nettoyage</option>
+                            <option value="annotation">Annotation</option>
+                            <option value="enrichissement">Enrichissement</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Priorité</label>
+                        <select name="priorite" class="form-select">
+                            <option value="basse">Basse</option>
+                            <option value="normale" selected>Normale</option>
+                            <option value="haute">Haute</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Description *</label>
+                        <textarea name="description" class="form-textarea" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Fichier joint (Optionnel)</label>
+                        <input type="file" name="fichier_joint" class="form-input" accept=".csv,.xlsx,.pdf,.zip,.jpg,.png">
+                        <small style="color: var(--text-tertiary); font-size: 11px;">Formats acceptés : CSV, Excel, PDF, ZIP, Images (Max 10Mo)</small>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width:100%">Envoyer la demande</button>
+                </form>
+            </div>
+
+            <!-- Liste des tickets -->
+            <div class="card">
+                <h2 style="margin-bottom:20px;">Mes tickets</h2>
+                <div id="tickets-list">Chargement...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            checkUserSession();
+            updateCartBadge();
+            loadUserTickets();
+
+            // Gestion formulaire ticket
+            document.getElementById('ticket-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                fd.append('action', 'create');
+                const res = await fetch('api/tickets.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(data.success) {
+                    alert('Ticket créé !');
+                    e.target.reset();
+                    loadUserTickets();
+                } else {
+                    alert(data.message);
+                }
+            });
+        });
+
+        async function checkUserSession() {
+            const fd = new FormData(); fd.append('action', 'check_session');
+            const res = await fetch('api/auth.php', { method: 'POST', body: fd });
+            const data = await res.json();
+            
+            if (data.success) {
+                document.getElementById('login-btn').classList.add('hidden');
+                document.getElementById('profile-btn').classList.remove('hidden');
+                document.getElementById('logout-btn').classList.remove('hidden');
+            }
+        }
+
+        function updateCartBadge() {
+            const cart = JSON.parse(localStorage.getItem('datahub_cart') || '[]');
+            if(cart.length > 0) {
+                const badge = document.getElementById('cart-badge');
+                badge.textContent = cart.length;
+                badge.style.display = 'inline-flex';
+            }
+        }
+
+        async function loadUserTickets() {
+            const fd = new FormData(); fd.append('action', 'get_user_tickets');
+            const res = await fetch('api/tickets.php', { method: 'POST', body: fd });
+            const data = await res.json();
+            const list = document.getElementById('tickets-list');
+            if(data.success && data.tickets.length > 0) {
+                list.innerHTML = data.tickets.map(t => `
+                    <div style="background:white; padding:15px; border-radius:10px; margin-bottom:10px; border-left:4px solid var(--primary-color); box-shadow:var(--shadow-sm);">
+                        <div style="display:flex; justify-content:space-between;">
+                            <strong>${t.titre}</strong>
+                            <span class="badge" style="background:var(--bg-tertiary); color:var(--text-primary); font-size:10px;">${t.statut}</span>
+                        </div>
+                        <p style="font-size:13px; color:var(--text-secondary); margin:5px 0;">${t.description}</p>
+                    </div>
+                `).join('');
+            } else {
+                list.innerHTML = "<p>Aucun ticket trouvé.</p>";
+            }
+        }
+
+        document.getElementById('logout-btn')?.addEventListener('click', async () => {
+            const fd = new FormData(); fd.append('action', 'logout');
+            await fetch('api/auth.php', { method: 'POST', body: fd });
+            window.location.href = 'login.html';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Admin Commandes</title>
+    <script src="../assets/js/guard.js"></script>
+    <link rel="stylesheet" href="../assets/css/admin.css?v=2">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>Data-Hub</h1>
+                <span class="sidebar-subtitle">Admin Panel</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item">
+                    <span class="nav-icon">📊</span><span>Dashboard</span>
+                </a>
+                <a href="datasets.html" class="nav-item">
+                    <span class="nav-icon">📦</span><span>Datasets</span>
+                </a>
+                <a href="clients.html" class="nav-item">
+                    <span class="nav-icon">👥</span><span>Clients</span>
+                </a>
+                <a href="orders.html" class="nav-item active">
+                    <span class="nav-icon">🛒</span><span>Commandes</span>
+                </a>
+                <a href="tickets.html" class="nav-item">
+                    <span class="nav-icon">🎫</span><span>Tickets</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <a href="#" class="btn-logout" onclick="logoutAndRedirect(event)"><span>🚪</span><span>Retour site</span></a>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <header class="content-header">
+                <h2>Gestion des Commandes</h2>
+                <div class="header-actions"><span class="admin-badge">Administrateur</span></div>
+            </header>
+            
+            <div class="filters-bar">
+                <div class="filter-group">
+                    <select id="statut-filter" class="filter-select">
+                        <option value="">Tous les statuts</option>
+                        <option value="en_attente">En attente</option>
+                        <option value="validée">Validée</option>
+                        <option value="livrée">Livrée</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="table-card">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Client</th>
+                                <th>Date</th>
+                                <th>Statut</th>
+                                <th>Total</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orders-body">
+                            <tr><td colspan="6" class="loading-cell">Chargement...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Order Details Modal -->
+    <div id="order-modal" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="modal-title">Détails de la commande</h3>
+                <button class="modal-close" onclick="closeOrderModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div id="order-details" class="order-details">
+                    <!-- Order info will be loaded here -->
+                </div>
+                <div class="order-items-section">
+                    <h4>Articles commandés</h4>
+                    <div id="order-items" class="order-items">
+                        <!-- Items will be loaded here -->
+                    </div>
+                </div>
+                <div class="modal-actions" id="order-actions">
+                    <!-- Action buttons will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            async function verifyAdmin() {
+                const fd = new FormData(); fd.append('action', 'check_session');
+                const res = await fetch('../api/auth.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(!data.success || data.user.role !== 'admin') { window.location.href = '../login.html'; }
+            }
+            verifyAdmin();
+
+            loadOrders();
+
+            async function loadOrders() {
+                const tbody = document.getElementById('orders-body');
+                const fd = new FormData();
+                fd.append('action', 'get_all');
+                fd.append('statut', document.getElementById('statut-filter').value);
+                
+                const res = await fetch('../api/orders.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(data.success) {
+                    tbody.innerHTML = data.orders.map(o => `
+                        <tr>
+                            <td>#${o.id}</td>
+                            <td>${o.client_prenom} ${o.client_nom}</td>
+                            <td>${new Date(o.date_commande).toLocaleDateString()}</td>
+                            <td><span class="status-badge status-${o.statut}">${o.statut}</span></td>
+                            <td>${o.total_prix} €</td>
+                            <td>
+                                <button class="btn-view" onclick="viewOrder(${o.id})" title="Voir détails">👁️</button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            }
+            
+            window.viewOrder = async function(orderId) {
+                const fd = new FormData();
+                fd.append('action', 'get_details');
+                fd.append('order_id', orderId);
+                
+                try {
+                    const res = await fetch('../api/orders.php', { method: 'POST', body: fd });
+                    const data = await res.json();
+                    
+                    if(data.success) {
+                        renderOrderModal(data.order, data.items);
+                        document.getElementById('order-modal').classList.add('active');
+                    } else {
+                        alert(data.message || 'Erreur lors du chargement de la commande');
+                    }
+                } catch(error) {
+                    console.error('Erreur:', error);
+                    alert('Erreur lors du chargement de la commande');
+                }
+            };
+            
+            window.closeOrderModal = function() {
+                document.getElementById('order-modal').classList.remove('active');
+            };
+            
+            function renderOrderModal(order, items) {
+                const statusLabels = {
+                    'en_attente': 'En attente',
+                    'validée': 'Validée',
+                    'livrée': 'Livrée',
+                    'annulée': 'Annulée'
+                };
+                
+                // Order info
+                document.getElementById('order-details').innerHTML = `
+                    <div class="order-info-grid">
+                        <div class="order-info-item">
+                            <label>Commande N°</label>
+                            <span>#${order.id}</span>
+                        </div>
+                        <div class="order-info-item">
+                            <label>Date</label>
+                            <span>${new Date(order.date_commande).toLocaleString()}</span>
+                        </div>
+                        <div class="order-info-item">
+                            <label>Statut</label>
+                            <span class="status-badge status-${order.statut}">${statusLabels[order.statut] || order.statut}</span>
+                        </div>
+                        <div class="order-info-item">
+                            <label>Total</label>
+                            <span class="order-total">${order.total_prix} €</span>
+                        </div>
+                    </div>
+                    <div class="order-client-info">
+                        <h4>Informations client</h4>
+                        <p><strong>${order.client_prenom} ${order.client_nom}</strong></p>
+                        <p>${order.client_email}</p>
+                        <p><strong>Adresse de facturation:</strong><br>${order.adresse_facturation}</p>
+                    </div>
+                `;
+                
+                // Order items
+                document.getElementById('order-items').innerHTML = items.map(item => `
+                    <div class="order-item">
+                        <div class="order-item-info">
+                            <strong>${item.dataset_titre}</strong>
+                            <span class="item-category">${item.dataset_categorie}</span>
+                        </div>
+                        <div class="order-item-qty">× ${item.quantite}</div>
+                        <div class="order-item-price">${item.prix_unitaire} €</div>
+                    </div>
+                `).join('');
+                
+                // Action buttons based on status
+                const actionsDiv = document.getElementById('order-actions');
+                let buttons = '';
+                
+                if (order.statut === 'en_attente') {
+                    buttons += `<button class="btn-success" onclick="updateOrderStatus(${order.id}, 'validée')">✓ Accepter</button>`;
+                    buttons += `<button class="btn-danger" onclick="updateOrderStatus(${order.id}, 'annulée')">✗ Refuser</button>`;
+                } else if (order.statut === 'validée') {
+                    buttons += `<button class="btn-success" onclick="updateOrderStatus(${order.id}, 'livrée')">📦 Marquer comme livrée</button>`;
+                    buttons += `<button class="btn-danger" onclick="updateOrderStatus(${order.id}, 'annulée')">✗ Annuler</button>`;
+                }
+                
+                actionsDiv.innerHTML = buttons || '<p class="no-actions">Aucune action disponible pour cette commande</p>';
+            }
+            
+            window.updateOrderStatus = async function(orderId, newStatus) {
+                const statusLabels = {
+                    'validée': 'accepter',
+                    'livrée': 'marquer comme livrée',
+                    'annulée': 'annuler'
+                };
+                
+                if(!confirm(`Êtes-vous sûr de vouloir ${statusLabels[newStatus] || 'modifier'} cette commande ?`)) return;
+                
+                const fd = new FormData();
+                fd.append('action', 'update_status');
+                fd.append('order_id', orderId);
+                fd.append('status', newStatus);
+                
+                try {
+                    const res = await fetch('../api/orders.php', { method: 'POST', body: fd });
+                    const data = await res.json();
+                    
+                    if(data.success) {
+                        closeOrderModal();
+                        loadOrders();
+                    } else {
+                        alert(data.message || 'Erreur lors de la mise à jour');
+                    }
+                } catch(error) {
+                    console.error('Erreur:', error);
+                    alert('Erreur lors de la mise à jour');
+                }
+            };
+        });
+
+        // Logout function for "Retour au site" button
+        async function logoutAndRedirect(event) {
+            event.preventDefault();
+            try {
+                const formData = new FormData();
+                formData.append('action', 'logout');
+                await fetch('../api/auth.php', { method: 'POST', body: formData });
+            } catch (error) {
+                console.error('Erreur lors de la déconnexion:', error);
+            } finally {
+                // Always redirect even if the API call fails
+                window.location.href = '../index.html';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Admin Datasets</title>
+    <script src="../assets/js/guard.js"></script>
+    <link rel="stylesheet" href="../assets/css/admin.css?v=2">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>Data-Hub</h1>
+                <span class="sidebar-subtitle">Admin Panel</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+                <a href="datasets.html" class="nav-item active"><span class="nav-icon">📦</span><span>Datasets</span></a>
+                <a href="clients.html" class="nav-item"><span class="nav-icon">👥</span><span>Clients</span></a>
+                <a href="orders.html" class="nav-item"><span class="nav-icon">🛒</span><span>Commandes</span></a>
+                <a href="tickets.html" class="nav-item"><span class="nav-icon">🎫</span><span>Tickets</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <a href="#" class="btn-logout" onclick="logoutAndRedirect(event)"><span>🚪</span><span>Retour site</span></a>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <header class="content-header">
+                <h2>Gestion des Datasets</h2>
+                <div class="header-actions">
+                    <button id="btn-add-dataset" class="btn-primary"><span>➕</span><span>Ajouter un dataset</span></button>
+                </div>
+            </header>
+            
+            <div class="filters-bar">
+                <div class="filter-group"><input type="text" id="search-input" placeholder="Rechercher..." class="filter-input"></div>
+                <div class="filter-group">
+                    <select id="statut-filter" class="filter-select">
+                        <option value="">Tous les statuts</option>
+                        <option value="actif">Actif</option>
+                        <option value="inactif">Inactif</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="table-card">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Dataset</th>
+                                <th>Catégorie</th>
+                                <th>Prix</th>
+                                <th>Ventes</th>
+                                <th>Statut</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="datasets-body">
+                            <tr><td colspan="6" class="loading-cell">Chargement...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination" style="display: none;">
+                    <button id="prev-page" disabled>Précédent</button>
+                    <span class="page-info">Page <span id="current-page">1</span> sur <span id="total-pages">1</span></span>
+                    <button id="next-page">Suivant</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Formulaire -->
+    <div id="dataset-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Ajouter un dataset</h3>
+                <button class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="dataset-form" enctype="multipart/form-data">
+                    <input type="hidden" id="dataset-id" name="id">
+                    <div class="form-group"><label>Titre *</label><input type="text" name="titre" required></div>
+                    <div class="form-group"><label>Description *</label><textarea name="description" required></textarea></div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Prix (€) *</label><input type="number" name="prix" step="0.01" required></div>
+                        <div class="form-group"><label>Catégorie *</label><input type="text" name="categorie" required></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>Taille (Mo)</label><input type="number" name="taille_mo" step="0.1" required></div>
+                        <div class="form-group"><label>Lignes</label><input type="number" name="nb_lignes" required></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Fichier CSV *</label>
+                        <input type="file" name="fichier_csv" accept=".csv" required>
+                        <small>Format accepté: CSV (max 50MB)</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Image Thumbnail</label>
+                        <input type="file" name="image_thumbnail" accept="image/*">
+                        <small>Format accepté: JPG, PNG, WEBP (max 5MB)</small>
+                    </div>
+                    <div class="form-group"><label>Statut</label>
+                        <select name="statut">
+                            <option value="actif">Actif</option>
+                            <option value="inactif">Inactif</option>
+                        </select>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn-secondary" onclick="closeModal()">Annuler</button>
+                        <button type="submit" class="btn-primary">Enregistrer</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            async function verifyAdmin() {
+                const fd = new FormData(); fd.append('action', 'check_session');
+                const res = await fetch('../api/auth.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(!data.success || data.user.role !== 'admin') { window.location.href = '../login.html'; }
+            }
+            verifyAdmin();
+
+            let currentPage = 1;
+            let totalPages = 1;
+            
+            loadDatasets();
+            
+            document.getElementById('btn-add-dataset').addEventListener('click', () => {
+                document.getElementById('dataset-form').reset();
+                document.getElementById('dataset-id').value = '';
+                document.getElementById('modal-title').textContent = "Ajouter un dataset";
+                document.getElementById('dataset-modal').classList.add('active');
+            });
+
+            document.getElementById('dataset-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.target);
+                const isUpdate = document.getElementById('dataset-id').value !== '';
+                fd.append('action', isUpdate ? 'update' : 'create');
+                
+                const res = await fetch('../api/admin_datasets.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(data.success) { closeModal(); loadDatasets(); } else { alert(data.message); }
+            });
+
+            async function loadDatasets() {
+                const tbody = document.getElementById('datasets-body');
+                tbody.innerHTML = '<tr><td colspan="6">Chargement...</td></tr>';
+                const fd = new FormData();
+                fd.append('action', 'get_all');
+                fd.append('page', currentPage);
+                fd.append('search', document.getElementById('search-input').value);
+                
+                const res = await fetch('../api/admin_datasets.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(data.success) {
+                    tbody.innerHTML = data.datasets.map(d => `
+                        <tr>
+                            <td>${d.titre}</td>
+                            <td>${d.categorie}</td>
+                            <td>${d.prix} €</td>
+                            <td>${d.nb_ventes || 0}</td>
+                            <td><span class="status-badge status-${d.statut}">${d.statut}</span></td>
+                            <td>
+                                <button class="btn-edit" onclick="editDataset(${d.id})">✏️</button>
+                                <button class="btn-delete" onclick="deleteDataset(${d.id})">🗑️</button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            }
+        });
+        
+        async function editDataset(id) {
+            const fd = new FormData();
+            fd.append('action', 'get_all');
+            fd.append('search', '');
+            
+            const res = await fetch('../api/admin_datasets.php', { method: 'POST', body: fd });
+            const data = await res.json();
+            
+            if(data.success) {
+                const dataset = data.datasets.find(d => d.id == id);
+                if(dataset) {
+                    document.getElementById('dataset-id').value = dataset.id;
+                    document.querySelector('[name="titre"]').value = dataset.titre;
+                    document.querySelector('[name="description"]').value = dataset.description;
+                    document.querySelector('[name="prix"]').value = dataset.prix;
+                    document.querySelector('[name="categorie"]').value = dataset.categorie;
+                    document.querySelector('[name="taille_mo"]').value = dataset.taille_mo;
+                    document.querySelector('[name="nb_lignes"]').value = dataset.nb_lignes;
+                    document.querySelector('[name="statut"]').value = dataset.statut;
+                    
+                    // Make file inputs not required for edit
+                    document.querySelector('[name="fichier_csv"]').removeAttribute('required');
+                    
+                    document.getElementById('modal-title').textContent = "Modifier le dataset";
+                    document.getElementById('dataset-modal').classList.add('active');
+                }
+            }
+        }
+        
+        async function deleteDataset(id) {
+            if(!confirm('Êtes-vous sûr de vouloir supprimer ce dataset ?')) return;
+            
+            const fd = new FormData();
+            fd.append('action', 'delete');
+            fd.append('id', id);
+            
+            const res = await fetch('../api/admin_datasets.php', { method: 'POST', body: fd });
+            const data = await res.json();
+            
+            if(data.success) {
+                location.reload();
+            } else {
+                alert(data.message || 'Erreur lors de la suppression');
+            }
+        }
+        
+        function closeModal() { 
+            document.getElementById('dataset-modal').classList.remove('active');
+            // Reset required attribute on CSV field
+            document.querySelector('[name="fichier_csv"]').setAttribute('required', '');
+        }
+
+        // Logout function for "Retour au site" button
+        async function logoutAndRedirect(event) {
+            event.preventDefault();
+            try {
+                const formData = new FormData();
+                formData.append('action', 'logout');
+                await fetch('../api/auth.php', { method: 'POST', body: formData });
+            } catch (error) {
+                console.error('Erreur lors de la déconnexion:', error);
+            } finally {
+                // Always redirect even if the API call fails
+                window.location.href = '../index.html';
+            }
+        }
+    </script>
+</body>
+</html>

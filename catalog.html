@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Catalogue</title>
+    <script src="assets/js/guard.js"></script>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        /* Layout Catalogue Moderne */
+        .catalog-layout {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 32px;
+            margin-top: 40px;
+            margin-bottom: 60px;
+        }
+        
+        .filters-sidebar {
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            border-radius: var(--radius-lg);
+            padding: 30px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid rgba(255,255,255,0.6);
+            height: fit-content;
+            position: sticky;
+            top: 100px;
+        }
+        
+        .filter-section { margin-bottom: 28px; }
+        .filter-section h3 {
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .category-checkbox {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            cursor: pointer;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            transition: all var(--transition-fast);
+            font-weight: 500;
+        }
+        .category-checkbox:hover { background: rgba(99, 102, 241, 0.05); color: var(--primary-color); }
+        .category-checkbox input { margin-right: 12px; accent-color: var(--primary-color); transform: scale(1.1); }
+        .category-count { color: var(--text-tertiary); font-size: 12px; margin-left: auto; background: var(--bg-secondary); padding: 2px 8px; border-radius: 20px;}
+        
+        .datasets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 24px;
+        }
+
+        .dataset-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 20px;
+            margin-top: auto;
+            border-top: 1px solid var(--border-light);
+        }
+        
+        .dataset-price { font-size: 24px; font-weight: 800; color: var(--text-primary); }
+        
+        /* Loading & Pagination */
+        .loader { display: flex; justify-content: center; padding: 40px; grid-column: 1 / -1; }
+        .spinner { width: 40px; height: 40px; border: 4px solid var(--border-light); border-top-color: var(--primary-color); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 40px; grid-column: 1 / -1; }
+        .pagination-btn { padding: 10px 20px; border-radius: var(--radius-full); border: 1px solid var(--border-color); background: white; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+        .pagination-btn:hover:not(:disabled) { background: var(--primary-color); color: white; border-color: var(--primary-color); }
+        .pagination-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-inner">
+            <a href="index.html" class="logo"><span>📊</span> Data-Hub</a>
+            
+            <nav class="nav">
+                <a href="catalog.html" class="nav-link active">Catalogue</a>
+                <a href="tickets.html" class="nav-link">Services</a>
+            </nav>
+            
+            <div class="nav-actions">
+                <a href="cart.html" class="btn btn-primary" id="cart-btn">
+                    <span>🛒</span> Panier <span class="badge" id="cart-badge" style="display:none;">0</span></a>
+                <a href="profile.html" class="btn btn-secondary hidden" id="profile-btn">Mon Profil</a>
+                <a href="index.html" class="btn btn-secondary hidden" id="logout-btn">Déconnexion</a>
+            </div>
+        </div>
+    </header>
+    
+    <div class="container">
+        <div class="catalog-layout">
+            <aside class="filters-sidebar">
+                <div class="filter-section">
+                    <h3>Recherche</h3>
+                    <input type="text" id="search-input" class="form-input" placeholder="Chercher un dataset...">
+                </div>
+                <div class="filter-section">
+                    <h3>Catégories</h3>
+                    <div id="categories-container"><div class="spinner" style="width:20px;height:20px;"></div></div>
+                </div>
+                <div class="filter-section">
+                    <h3>Prix maximum</h3>
+                    <input type="range" id="price-slider" class="form-input" style="padding:0; height:4px; margin-bottom:15px;" min="0" max="1000" value="1000" step="10">
+                    <div style="display:flex; justify-content:space-between; font-weight:600; color:var(--primary-color);">
+                        <span>0 DT</span><span id="price-max-display">1000 DT</span>
+                    </div>
+                </div>
+                <button id="reset-filters" class="btn btn-secondary" style="width: 100%;">Réinitialiser</button>
+            </aside>
+            
+            <main>
+                <div id="datasets-grid" class="datasets-grid">
+                    <div class="loader"><div class="spinner"></div></div>
+                </div>
+                <div id="pagination" class="pagination" style="display: none;">
+                    <button id="prev-page" class="pagination-btn" disabled>Précédent</button>
+                    <span style="font-weight:600; color:var(--text-secondary);">Page <span id="current-page">1</span> sur <span id="total-pages">1</span></span>
+                    <button id="next-page" class="pagination-btn">Suivant</button>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <script src="assets/js/catalog.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            checkSession();
+            updateCartBadge();
+        });
+        
+        async function checkSession() {
+            try {
+                const fd = new FormData();
+                fd.append('action', 'check_session');
+                const response = await fetch('api/auth.php', { method: 'POST', body: fd });
+                const data = await response.json();
+                
+                const loginBtn = document.getElementById('login-btn');
+                const profileBtn = document.getElementById('profile-btn');
+                const logoutBtn = document.getElementById('logout-btn');
+                const navAccueil = document.getElementById('nav-accueil');
+                
+                if (data.success) {
+                    if(loginBtn) loginBtn.classList.add('hidden');
+                    if(navAccueil) navAccueil.classList.add('hidden');
+                    if(profileBtn) profileBtn.classList.remove('hidden');
+                    if(logoutBtn) logoutBtn.classList.remove('hidden');
+                } else {
+                    // NON CONNECTÉ : On affiche Connexion et Accueil
+                    if(loginBtn) loginBtn.classList.remove('hidden');
+                    if(navAccueil) navAccueil.classList.remove('hidden');
+                    if(profileBtn) profileBtn.classList.add('hidden');
+                    if(logoutBtn) logoutBtn.classList.add('hidden');
+                }
+            } catch (error) {
+                console.error("Erreur session", error);
+            }
+        }
+        
+        function updateCartBadge() {
+            const cart = JSON.parse(localStorage.getItem('datahub_cart') || '[]');
+            const totalItems = cart.reduce((sum, item) => sum + item.quantite, 0);
+            const badge = document.getElementById('cart-badge');
+            if(totalItems > 0) {
+                badge.textContent = totalItems;
+                badge.style.display = 'inline-flex';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+        
+        document.getElementById('logout-btn')?.addEventListener('click', async function(e) {
+            e.preventDefault();
+            const fd = new FormData(); fd.append('action', 'logout');
+            await fetch('api/auth.php', { method: 'POST', body: fd });
+            window.location.href = 'login.html'; // Retour au login après déconnexion
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Admin Clients</title>
+    <script src="../assets/js/guard.js"></script>
+    <link rel="stylesheet" href="../assets/css/admin.css?v=2">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>Data-Hub</h1>
+                <span class="sidebar-subtitle">Admin Panel</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item">
+                    <span class="nav-icon">📊</span><span>Dashboard</span>
+                </a>
+                <a href="datasets.html" class="nav-item">
+                    <span class="nav-icon">📦</span><span>Datasets</span>
+                </a>
+                <a href="clients.html" class="nav-item active">
+                    <span class="nav-icon">👥</span><span>Clients</span>
+                </a>
+                <a href="orders.html" class="nav-item">
+                    <span class="nav-icon">🛒</span><span>Commandes</span>
+                </a>
+                <a href="tickets.html" class="nav-item">
+                    <span class="nav-icon">🎫</span><span>Tickets</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <a href="#" class="btn-logout" onclick="logoutAndRedirect(event)"><span>🚪</span><span>Retour site</span></a>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <header class="content-header">
+                <h2>Gestion des Clients</h2>
+                <div class="header-actions"><span class="admin-badge">Administrateur</span></div>
+            </header>
+            
+            <div class="filters-bar">
+                <div class="filter-group">
+                    <input type="text" id="search-input" placeholder="Rechercher un client..." class="filter-input">
+                </div>
+            </div>
+            
+            <div class="table-card">
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Client</th>
+                                <th>Email</th>
+                                <th>Date d'inscription</th>
+                                <th>Commandes</th>
+                                <th>Tickets</th>
+                                <th>Rôle</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clients-body">
+                            <tr><td colspan="7" class="loading-cell">Chargement...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination" style="display: none;">
+                    <button id="prev-page" disabled>Précédent</button>
+                    <span class="page-info">Page <span id="current-page">1</span> sur <span id="total-pages">1</span></span>
+                    <button id="next-page">Suivant</button>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            async function verifyAdmin() {
+                const fd = new FormData(); fd.append('action', 'check_session');
+                const res = await fetch('../api/auth.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(!data.success || data.user.role !== 'admin') { window.location.href = '../login.html'; }
+            }
+            verifyAdmin();
+
+            let currentPage = 1;
+            let totalPages = 1;
+            let debounceTimer;
+            
+            loadClients();
+            
+            document.getElementById('search-input').addEventListener('input', function() {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => { currentPage = 1; loadClients(); }, 300);
+            });
+            
+            document.getElementById('prev-page').addEventListener('click', function() { if (currentPage > 1) { currentPage--; loadClients(); } });
+            document.getElementById('next-page').addEventListener('click', function() { if (currentPage < totalPages) { currentPage++; loadClients(); } });
+            
+            async function loadClients() {
+                const tbody = document.getElementById('clients-body');
+                const pagination = document.getElementById('pagination');
+                tbody.innerHTML = '<tr><td colspan="6" class="loading-cell">Chargement...</td></tr>';
+                
+                const formData = new FormData();
+                formData.append('action', 'get_all_users');
+                formData.append('page', currentPage);
+                formData.append('limit', 10);
+                formData.append('search', document.getElementById('search-input').value);
+                
+                try {
+                    const response = await fetch('../api/profile.php', { method: 'POST', body: formData });
+                    const data = await response.json();
+                    if (data.success) {
+                        const users = data.users;
+                        currentPage = data.pagination.page;
+                        totalPages = data.pagination.total_pages;
+                        if (users.length === 0) {
+                            tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">Aucun client trouvé</td></tr>';
+                            pagination.style.display = 'none'; return;
+                        }
+                        tbody.innerHTML = users.map(user => createClientRow(user)).join('');
+                        document.getElementById('current-page').textContent = currentPage;
+                        document.getElementById('total-pages').textContent = totalPages;
+                        document.getElementById('prev-page').disabled = currentPage === 1;
+                        document.getElementById('next-page').disabled = currentPage === totalPages;
+                        pagination.style.display = 'flex';
+                    }
+                } catch (error) { console.error('Erreur:', error); }
+            }
+            
+            function createClientRow(user) {
+                const roleClass = user.role === 'admin' ? 'role-admin' : 'role-client';
+                const nextRole = user.role === 'admin' ? 'client' : 'admin';
+                const avatarUrl = user.avatar ? `../uploads/avatars/${user.avatar}` : '../assets/images/default-avatar.png';
+                return `
+                    <tr>
+                        <td>
+                            <div class="user-cell">
+                                <img src="${avatarUrl}" class="user-avatar" onerror="this.src='../assets/images/default-avatar.png'">
+                                <div><strong>${user.prenom} ${user.nom}</strong></div>
+                            </div>
+                        </td>
+                        <td>${user.email}</td>
+                        <td>${new Date(user.date_inscription).toLocaleDateString()}</td>
+                        <td>${user.nb_commandes || 0}</td>
+                        <td>${user.nb_tickets || 0}</td>
+                        <td><span class="role-badge ${roleClass}">${user.role}</span></td>
+                        <td>
+                            <button class="btn-toggle-role" onclick="toggleUserRole(${user.id}, '${nextRole}')" title="Changer en ${nextRole}">
+                                🔄
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }
+            
+            async function toggleUserRole(userId, newRole) {
+                if(!confirm(`Êtes-vous sûr de vouloir changer le rôle de cet utilisateur en "${newRole}" ?`)) return;
+                
+                const fd = new FormData();
+                fd.append('action', 'update_role');
+                fd.append('user_id', userId);
+                fd.append('role', newRole);
+                
+                try {
+                    const res = await fetch('../api/profile.php', { method: 'POST', body: fd });
+                    const data = await res.json();
+                    
+                    if(data.success) {
+                        loadClients();
+                    } else {
+                        alert(data.message || 'Erreur lors du changement de rôle');
+                    }
+                } catch(error) {
+                    console.error('Erreur:', error);
+                    alert('Erreur lors du changement de rôle');
+                }
+            }
+        });
+
+        // Logout function for "Retour au site" button
+        async function logoutAndRedirect(event) {
+            event.preventDefault();
+            try {
+                const formData = new FormData();
+                formData.append('action', 'logout');
+                await fetch('../api/auth.php', { method: 'POST', body: formData });
+            } catch (error) {
+                console.error('Erreur lors de la déconnexion:', error);
+            } finally {
+                // Always redirect even if the API call fails
+                window.location.href = '../index.html';
+            }
+        }
+    </script>
+</body>
+</html>

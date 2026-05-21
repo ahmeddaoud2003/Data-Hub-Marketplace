@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Admin Dashboard</title>
+    <script src="../assets/js/guard.js"></script>
+    <link rel="stylesheet" href="../assets/css/admin.css?v=2">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="admin-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>Data-Hub</h1>
+                <span class="sidebar-subtitle">Admin Panel</span>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item active">
+                    <span class="nav-icon">📊</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="datasets.html" class="nav-item">
+                    <span class="nav-icon">📦</span>
+                    <span>Datasets</span>
+                </a>
+                <a href="clients.html" class="nav-item">
+                    <span class="nav-icon">👥</span>
+                    <span>Clients</span>
+                </a>
+                <a href="orders.html" class="nav-item">
+                    <span class="nav-icon">🛒</span>
+                    <span>Commandes</span>
+                </a>
+                <a href="tickets.html" class="nav-item">
+                    <span class="nav-icon">🎫</span>
+                    <span>Tickets</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <a href="#" class="btn-logout" onclick="logoutAndRedirect(event)">
+                    <span>🚪</span>
+                    <span>Retour site</span>
+                </a>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <header class="content-header">
+                <h2>Dashboard</h2>
+                <div class="header-actions">
+                    <span class="admin-badge">Administrateur</span>
+                </div>
+            </header>
+            
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-icon">👥</div>
+                    <div class="kpi-content">
+                        <h3>Total Clients</h3>
+                        <p class="kpi-value" id="kpi-clients">-</p>
+                        <span class="kpi-trend" id="kpi-clients-week">-</span>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">📦</div>
+                    <div class="kpi-content">
+                        <h3>Total Datasets</h3>
+                        <p class="kpi-value" id="kpi-datasets">-</p>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">🛒</div>
+                    <div class="kpi-content">
+                        <h3>Total Commandes</h3>
+                        <p class="kpi-value" id="kpi-commandes">-</p>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">💰</div>
+                    <div class="kpi-content">
+                        <h3>Revenu Total</h3>
+                        <p class="kpi-value" id="kpi-revenue">-</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Revenus par mois</h3>
+                    <div class="chart-container">
+                        <canvas id="revenueChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>Répartition des tickets par statut</h3>
+                    <div class="chart-container">
+                        <canvas id="ticketsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="table-card">
+                <h3>Top 5 Datasets les plus vendus</h3>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Dataset</th>
+                                <th>Catégorie</th>
+                                <th>Prix</th>
+                                <th>Ventes</th>
+                                <th>Revenu</th>
+                            </tr>
+                        </thead>
+                        <tbody id="top-datasets-body">
+                            <tr>
+                                <td colspan="5" class="loading-cell">Chargement...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // SÉCURITÉ : Vérifier si l'utilisateur est admin
+            async function verifyAdmin() {
+                const fd = new FormData(); fd.append('action', 'check_session');
+                const res = await fetch('../api/auth.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if(!data.success || data.user.role !== 'admin') {
+                    window.location.href = '../login.html';
+                }
+            }
+            verifyAdmin();
+
+            loadDashboardData();
+        });
+        
+        async function loadDashboardData() {
+            try {
+                const formData = new FormData();
+                formData.append('action', 'dashboard_kpi');
+                const response = await fetch('../api/stats.php', { method: 'POST', body: formData });
+                const data = await response.json();
+                
+                if (data.success) {
+                    const kpi = data.kpi;
+                    document.getElementById('kpi-clients').textContent = kpi.total_clients;
+                    document.getElementById('kpi-datasets').textContent = kpi.total_datasets;
+                    document.getElementById('kpi-commandes').textContent = kpi.total_commandes;
+                    document.getElementById('kpi-revenue').textContent = formatPrice(kpi.revenue_total) + ' €';
+                    document.getElementById('kpi-clients-week').textContent = '+' + kpi.nouveaux_clients_semaine + ' cette semaine';
+                    createRevenueChart(kpi.commandes_par_mois);
+                    createTicketsChart(kpi.tickets_par_statut);
+                    populateTopDatasets(kpi.top_datasets);
+                }
+            } catch (error) { console.error('Erreur:', error); }
+        }
+        
+        function createRevenueChart(data) {
+            const ctx = document.getElementById('revenueChart').getContext('2d');
+            const labels = data.map(d => {
+                const date = new Date(d.mois + '-01');
+                return date.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+            });
+            const revenues = data.map(d => d.revenue);
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Revenus (€)',
+                        data: revenues,
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+        
+        function createTicketsChart(data) {
+            const ctx = document.getElementById('ticketsChart').getContext('2d');
+            const labels = data.map(d => d.statut.replace('_', ' '));
+            const counts = data.map(d => d.count);
+            const colors = { 'ouvert': '#3b82f6', 'en_cours': '#f59e0b', 'résolu': '#10b981', 'fermé': '#64748b' };
+            const backgroundColors = data.map(d => colors[d.statut] || '#64748b');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{ data: counts, backgroundColor: backgroundColors, borderWidth: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+        
+        function populateTopDatasets(datasets) {
+            const tbody = document.getElementById('top-datasets-body');
+            if (datasets.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Aucune donnée</td></tr>';
+                return;
+            }
+            tbody.innerHTML = datasets.map(dataset => `
+                <tr>
+                    <td>
+                        <div class="dataset-cell">
+                            <img src="../uploads/thumbnails/${dataset.image_thumbnail}" alt="${dataset.titre}" class="dataset-thumb" onerror="this.src='../assets/images/default-dataset.png'">
+                            <span>${dataset.titre}</span>
+                        </div>
+                    </td>
+                    <td>${dataset.categorie}</td>
+                    <td>${formatPrice(dataset.prix)} €</td>
+                    <td>${dataset.total_quantite || 0}</td>
+                    <td>${formatPrice(dataset.revenue_total || 0)} €</td>
+                </tr>
+            `).join('');
+        }
+        
+        function formatPrice(price) {
+            return parseFloat(price).toLocaleString('fr-FR', { minimumFractionDigits: 2 });
+        }
+
+        // Logout function for "Retour au site" button
+        async function logoutAndRedirect(event) {
+            event.preventDefault();
+            try {
+                const formData = new FormData();
+                formData.append('action', 'logout');
+                await fetch('../api/auth.php', { method: 'POST', body: formData });
+            } catch (error) {
+                console.error('Erreur lors de la déconnexion:', error);
+            } finally {
+                // Always redirect even if the API call fails
+                window.location.href = '../index.html';
+            }
+        }
+    </script>
+</body>
+</html>

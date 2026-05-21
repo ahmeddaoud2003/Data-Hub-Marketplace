@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data-Hub - Marketplace B2B de Datasets IA</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-inner">
+            <a href="index.html" class="logo"><span>📊</span><span>Data-Hub</span></a>
+            <nav class="nav">
+                <a href="index.html" class="nav-link active">Accueil</a>
+            </nav>
+            <div class="nav-actions">
+                <a href="login.html"    class="btn btn-secondary" id="btn-login"   >Connexion</a>
+                <a href="catalog.html"  class="btn btn-secondary" id="btn-catalog"  style="display:none;">Catalogue</a>
+                <a href="profile.html"  class="btn btn-secondary" id="btn-profile"  style="display:none;">Mon Profil</a>
+                <a href="#"             class="btn btn-secondary" id="btn-logout"   style="display:none;">Déconnexion</a>
+            </div>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-inner">
+            <h1>Le Carburant de votre Intelligence Artificielle</h1>
+            <p>Accédez à des datasets premiums, vérifiés et prêts à l'emploi.</p>
+            <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:30px;">
+                <a href="login.html" class="btn btn-secondary" style="font-size:18px;padding:16px 32px;border-radius:99px;">Explorer le Catalogue 🚀</a>
+                <a href="login.html" class="btn btn-outline"   style="font-size:18px;padding:16px 32px;color:white;border-color:white;border-radius:99px;">Demander un Service 🎫</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title text-center">Pourquoi choisir Data-Hub ?</h2>
+            <div class="grid grid-3">
+                <div class="card"><h3 style="font-size:22px;margin-bottom:12px;">📦 Datasets Certifiés</h3><p>Accédez à une collection vérifiée de datasets prêts à l'emploi.</p></div>
+                <div class="card"><h3 style="font-size:22px;margin-bottom:12px;">🧹 Nettoyage & Annotation</h3><p>Nos experts s'occupent du nettoyage de vos données brutes.</p></div>
+                <div class="card"><h3 style="font-size:22px;margin-bottom:12px;">🔒 Conformité & Sécurité</h3><p>Anonymisation garantie et respect du RGPD.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // index.html is PUBLIC — never force a login redirect.
+        // Just update the header to reflect the current session state.
+        async function syncHeader() {
+            try {
+                const fd = new FormData();
+                fd.append('action', 'check_session');
+                const res  = await fetch('api/auth.php', { method:'POST', body:fd, cache:'no-store' });
+                const data = await res.json();
+
+                if (data.success) {
+                    document.getElementById('btn-login').style.display   = 'none';
+                    document.getElementById('btn-catalog').style.display = 'inline-flex';
+                    document.getElementById('btn-profile').style.display = 'inline-flex';
+                    document.getElementById('btn-logout').style.display  = 'inline-flex';
+                } else {
+                    document.getElementById('btn-login').style.display   = 'inline-flex';
+                    document.getElementById('btn-catalog').style.display = 'none';
+                    document.getElementById('btn-profile').style.display = 'none';
+                    document.getElementById('btn-logout').style.display  = 'none';
+                }
+            } catch(e) {}
+        }
+
+        // Runs on first load AND when user hits the back button
+        window.addEventListener('pageshow', function() { syncHeader(); });
+
+        document.getElementById('btn-logout').addEventListener('click', async function(e) {
+            e.preventDefault();
+            const fd = new FormData();
+            fd.append('action', 'logout');
+            await fetch('api/auth.php', { method:'POST', body:fd, cache:'no-store' });
+            window.location.replace('index.html');   // back button cannot go past this
+        });
+    </script>
+</body>
+</html>
